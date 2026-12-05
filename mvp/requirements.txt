@@ -1,0 +1,4 @@
+fastapi>=0.110
+uvicorn>=0.29
+# Só para MODEL_MODE=llm (GPU). No Colab instale com: pip install unsloth
+# unsloth

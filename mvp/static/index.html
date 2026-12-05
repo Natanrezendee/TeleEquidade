@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeleEquidade — Atendimento</title>
+<style>
+  :root { --verde:#0b6e4f; --verde2:#095c42; --fundo:#ece5dd; --eu:#d9fdd3; --bot:#fff; --texto:#111b21; --cinza:#667781; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--texto); }
+  body { background:#d1d7db; display:flex; justify-content:center; }
+  .app { width:100%; max-width:480px; height:100dvh; display:flex; flex-direction:column; background:var(--fundo); box-shadow:0 0 24px rgba(0,0,0,.15); }
+  header { background:var(--verde); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; }
+  .avatar { width:40px; height:40px; border-radius:50%; background:#fff; color:var(--verde); display:grid; place-items:center; font-weight:700; font-size:18px; flex-shrink:0; }
+  header .titulo { font-weight:600; font-size:16px; }
+  header .sub { font-size:12px; opacity:.85; }
+  header button { margin-left:auto; background:rgba(255,255,255,.15); border:0; color:#fff; padding:6px 10px; border-radius:14px; font-size:12px; cursor:pointer; }
+  #chat { flex:1; overflow-y:auto; padding:16px 12px; display:flex; flex-direction:column; gap:6px; }
+  .msg { max-width:82%; padding:8px 10px 6px; border-radius:8px; font-size:15px; line-height:1.35; white-space:pre-wrap; word-wrap:break-word; box-shadow:0 1px .5px rgba(0,0,0,.13); animation:entra .18s ease-out; }
+  .msg .hora { display:block; text-align:right; font-size:11px; color:var(--cinza); margin-top:2px; }
+  .bot { background:var(--bot); align-self:flex-start; border-top-left-radius:0; }
+  .eu  { background:var(--eu);  align-self:flex-end;   border-top-right-radius:0; }
+  .aviso { align-self:center; background:#fff3c4; font-size:12.5px; color:#54656f; padding:6px 10px; border-radius:7px; text-align:center; max-width:90%; }
+  .digitando { align-self:flex-start; background:#fff; border-radius:8px; padding:10px 14px; display:flex; gap:4px; }
+  .digitando span { width:7px; height:7px; border-radius:50%; background:#9aa5ab; animation:pula 1s infinite; }
+  .digitando span:nth-child(2){ animation-delay:.15s } .digitando span:nth-child(3){ animation-delay:.3s }
+  .opcoes { display:flex; flex-wrap:wrap; gap:6px; padding:4px 12px 8px; }
+  .opcoes button { background:#fff; border:1px solid var(--verde); color:var(--verde); border-radius:16px; padding:7px 13px; font-size:14px; cursor:pointer; }
+  .opcoes button:hover { background:var(--verde); color:#fff; }
+  footer { display:flex; gap:8px; padding:8px 10px; background:#f0f2f5; align-items:flex-end; }
+  textarea { flex:1; resize:none; border:0; border-radius:20px; padding:10px 14px; font:inherit; font-size:15px; max-height:120px; outline:none; }
+  #enviar { width:44px; height:44px; border-radius:50%; border:0; background:var(--verde); color:#fff; cursor:pointer; font-size:18px; flex-shrink:0; }
+  #enviar:disabled, textarea:disabled { opacity:.5; cursor:default; }
+  @keyframes entra { from { opacity:0; transform:translateY(4px) } to { opacity:1; transform:none } }
+  @keyframes pula { 0%,60%,100% { transform:none } 30% { transform:translateY(-4px) } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="avatar">TE</div>
+    <div>
+      <div class="titulo">TeleEquidade</div>
+      <div class="sub">Central de Regulação • assistente virtual</div>
+    </div>
+    <button id="btnExemplo" title="Preenche um caso de exemplo automaticamente">⚡ Exemplo</button>
+  </header>
+  <div id="chat"></div>
+  <div class="opcoes" id="opcoes"></div>
+  <footer>
+    <textarea id="entrada" rows="1" placeholder="Digite sua mensagem"></textarea>
+    <button id="enviar" aria-label="Enviar">➤</button>
+  </footer>
+</div>
+
+<script>
+const ESPECIALIDADES = ["Cardiologia","Oncologia","Ortopedia","Neurologia","Oftalmologia","Endocrinologia","Gastroenterologia","Urologia"];
+
+// Roteiro da conversa: cada passo preenche um campo do caso
+const PASSOS = [
+  { campo:"nome", tipo:"texto",
+    pergunta:() => "Olá! 👋 Eu sou o assistente do TeleEquidade.\nVou fazer algumas perguntas rápidas sobre o seu encaminhamento para especialista, para a equipe de regulação avaliar o seu caso.\n\nPara começar, qual é o seu nome?" },
+  { campo:"idade", tipo:"numero", pergunta:d => `Prazer, ${d.nome.split(" ")[0]}! Qual é a sua idade?` },
+  { campo:"bairro", tipo:"texto", pergunta:() => "Em qual bairro e município você mora?" },
+  { campo:"especialidade", tipo:"opcoes", opcoes:ESPECIALIDADES,
+    pergunta:() => "Para qual especialidade você foi encaminhado(a)? Escolha abaixo ou digite." },
+  { campo:"sumario", tipo:"texto",
+    pergunta:() => "Agora copie aqui o que o(a) médico(a) escreveu na guia de encaminhamento (motivo, suspeita, exames).\n\nSe preferir, pode resumir com suas palavras." },
+  { campo:"relato", tipo:"texto",
+    pergunta:() => "Com suas palavras: como você está se sentindo hoje? Os sintomas pioraram desde a consulta?" },
+  { campo:"vuln_comunidade", tipo:"simnao",
+    pergunta:() => "Mais três perguntas rápidas sobre a sua realidade, para tornar a fila mais justa. 🤝\n\nVocê mora em comunidade ou em área com conflitos/violência frequentes?" },
+  { campo:"vuln_renda", tipo:"simnao",
+    pergunta:() => "A renda da sua família é de até 1 salário mínimo por pessoa, ou vocês recebem Bolsa Família?" },
+  { campo:"vuln_deslocamento", tipo:"simnao",
+    pergunta:() => "Você tem dificuldade para chegar à unidade de saúde (distância, custo da passagem, mobilidade)?" },
+];
+
+const EXEMPLOS = [
+  { nome:"Maria das Graças Silva", idade:"58", bairro:"Complexo da Maré, Rio de Janeiro", especialidade:"Oncologia",
+    sumario:"Paciente com nódulo palpável em mama esquerda há 2 meses, endurecido, com retração de pele. Mamografia BI-RADS 5. Solicito avaliação oncológica com urgência.",
+    relato:"O caroço está maior e começou a doer. Perdi peso sem fazer dieta.", vuln_comunidade:"Sim", vuln_renda:"Sim", vuln_deslocamento:"Sim" },
+  { nome:"José Carlos Pereira", idade:"64", bairro:"Campo Grande, Rio de Janeiro", especialidade:"Cardiologia",
+    sumario:"Hipertenso e diabético, em uso de losartana e metformina. Refere palpitações e pressão descompensada apesar da medicação. ECG com extrassístoles. Encaminho para avaliação cardiológica.",
+    relato:"Às vezes o coração dispara e fico tonto, mas passa.", vuln_comunidade:"Não", vuln_renda:"Sim", vuln_deslocamento:"Sim" },
+  { nome:"Ana Beatriz Rocha", idade:"34", bairro:"Tijuca, Rio de Janeiro", especialidade:"Ortopedia",
+    sumario:"Dor em joelho direito há 1 ano após esforço, sem trauma recente, sem sinais flogísticos. RX sem alterações. Solicito avaliação ortopédica eletiva.",
+    relato:"Dói quando subo escada, mas consigo trabalhar normalmente.", vuln_comunidade:"Não", vuln_renda:"Não", vuln_deslocamento:"Não" },
+];
+
+const chat = document.getElementById("chat");
+const opcoesEl = document.getElementById("opcoes");
+const entrada = document.getElementById("entrada");
+const btnEnviar = document.getElementById("enviar");
+let dados = {}, passo = 0, fase = "perguntas", ocupado = false;
+
+const hora = () => new Date().toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" });
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const rolar = () => chat.scrollTop = chat.scrollHeight;
+
+function balao(texto, quem) {
+  const d = document.createElement("div");
+  d.className = "msg " + quem;
+  d.textContent = texto;                       // textContent: sem risco de injetar HTML
+  const h = document.createElement("span"); h.className = "hora"; h.textContent = hora();
+  d.appendChild(h); chat.appendChild(d); rolar();
+}
+function aviso(texto) { const d = document.createElement("div"); d.className = "aviso"; d.textContent = texto; chat.appendChild(d); rolar(); }
+
+async function botFala(texto, atraso = 550) {
+  const t = document.createElement("div"); t.className = "digitando"; t.innerHTML = "<span></span><span></span><span></span>";
+  chat.appendChild(t); rolar();
+  await esperar(atraso); t.remove(); balao(texto, "bot");
+}
+
+function mostrarOpcoes(lista) {
+  opcoesEl.innerHTML = "";
+  lista.forEach(op => {
+    const b = document.createElement("button"); b.textContent = op;
+    b.onclick = () => responder(op); opcoesEl.appendChild(b);
+  });
+}
+
+async function perguntar() {
+  const p = PASSOS[passo];
+  await botFala(p.pergunta(dados));
+  if (p.tipo === "opcoes") mostrarOpcoes(p.opcoes);
+  else if (p.tipo === "simnao") mostrarOpcoes(["Sim","Não"]);
+  else opcoesEl.innerHTML = "";
+  entrada.focus();
+}
+
+function simNao(txt) {
+  const t = txt.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (["sim","s","yes"].includes(t)) return true;
+  if (["nao","n","no"].includes(t)) return false;
+  return null;
+}
+
+async function responder(texto) {
+  texto = (texto ?? entrada.value).trim();
+  if (!texto || ocupado) return;
+  entrada.value = ""; autoAltura();
+  balao(texto, "eu");
+  opcoesEl.innerHTML = "";
+
+  if (fase === "confirmar") {
+    if (texto.toLowerCase().startsWith("env")) return enviar();
+    return reiniciar();
+  }
+  if (fase === "fim") return reiniciar();
+
+  const p = PASSOS[passo];
+  if (p.tipo === "numero") {
+    const n = parseInt(texto, 10);
+    if (isNaN(n) || n < 0 || n > 120) { await botFala("Não entendi 🤔 Digite só o número, por exemplo: 45"); return; }
+    dados[p.campo] = n;
+  } else if (p.tipo === "simnao") {
+    const v = simNao(texto);
+    if (v === null) { await botFala("Responda com Sim ou Não, por favor."); mostrarOpcoes(["Sim","Não"]); return; }
+    dados[p.campo] = v;
+  } else {
+    dados[p.campo] = texto;
+  }
+
+  passo++;
+  if (passo < PASSOS.length) return perguntar();
+
+  fase = "confirmar";
+  await botFala(
+    `Confira os dados:\n\n👤 ${dados.nome}, ${dados.idade} anos\n📍 ${dados.bairro}\n🩺 ${dados.especialidade}\n📝 ${dados.sumario}\n\nPosso enviar para a regulação?`);
+  mostrarOpcoes(["Enviar","Recomeçar"]);
+}
+
+async function enviar() {
+  ocupado = true; travar(true);
+  await botFala("Recebido! Estou analisando o seu encaminhamento… ⏳", 400);
+  const t = document.createElement("div"); t.className = "digitando"; t.innerHTML = "<span></span><span></span><span></span>";
+  chat.appendChild(t); rolar();
+  try {
+    const r = await fetch("api/triagem", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(dados) });
+    if (!r.ok) throw new Error(await r.text());
+    const res = await r.json();
+    t.remove();
+    await botFala(`✅ Sua solicitação entrou na fila da regulação.\n\nProtocolo: ${res.protocolo}\n\nA equipe médica vai avaliar o seu caso e você receberá a data da consulta por aqui. Se os sintomas piorarem muito, procure a unidade de saúde ou a emergência mais próxima.`);
+  } catch (e) {
+    t.remove(); console.error(e);
+    await botFala("Ops, não consegui enviar agora. 😕 Tente novamente em alguns instantes.");
+  }
+  fase = "fim"; ocupado = false; travar(false);
+  mostrarOpcoes(["Nova solicitação"]);
+}
+
+function travar(sim) { entrada.disabled = sim; btnEnviar.disabled = sim; }
+
+async function reiniciar() {
+  dados = {}; passo = 0; fase = "perguntas";
+  chat.innerHTML = ""; opcoesEl.innerHTML = "";
+  aviso("🔒 Seus dados são usados apenas para a regulação do seu atendimento no SUS.");
+  await perguntar();
+}
+
+// Modo apresentação: responde sozinho com um caso de exemplo
+let exemploIdx = 0, rodandoExemplo = false;
+document.getElementById("btnExemplo").onclick = async () => {
+  if (rodandoExemplo || ocupado) return;
+  rodandoExemplo = true;
+  const ex = EXEMPLOS[exemploIdx++ % EXEMPLOS.length];
+  await reiniciar();
+  for (const p of PASSOS) { await esperar(350); await responder(String(ex[p.campo])); }
+  await esperar(500); await responder("Enviar");
+  rodandoExemplo = false;
+};
+
+function autoAltura() { entrada.style.height = "auto"; entrada.style.height = Math.min(entrada.scrollHeight, 120) + "px"; }
+entrada.addEventListener("input", autoAltura);
+entrada.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); responder(); } });
+btnEnviar.onclick = () => responder();
+
+reiniciar();
+</script>
+</body>
+</html>

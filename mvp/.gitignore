@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+teleequidade.db
+server.log
+.venv/
+venv/
+.env

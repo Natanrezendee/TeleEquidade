@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeleEquidade — Painel de Regulação</title>
+<style>
+  :root {
+    --bg:#f4f6f8; --card:#fff; --borda:#e3e8ee; --texto:#1b2430; --sub:#5f6b7a; --marca:#0b6e4f;
+    --alta:#c0392b; --alta-bg:#fdecea; --media:#b9770e; --media-bg:#fef5e7; --baixa:#1e8449; --baixa-bg:#e9f7ef;
+    --indef:#6c3483; --indef-bg:#f4ecf7;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--texto); font-size:14px; }
+  header { background:var(--card); border-bottom:1px solid var(--borda); padding:14px 28px; display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:5; }
+  .logo { width:36px; height:36px; border-radius:9px; background:var(--marca); color:#fff; display:grid; place-items:center; font-weight:700; }
+  h1 { font-size:17px; margin:0; }
+  header .sub { color:var(--sub); font-size:12.5px; }
+  .modo { margin-left:auto; font-size:12px; padding:5px 10px; border-radius:20px; border:1px solid var(--borda); color:var(--sub); display:flex; align-items:center; gap:6px; }
+  .modo .ponto { width:8px; height:8px; border-radius:50%; background:#2ecc71; }
+  .modo.mock .ponto { background:#f39c12; }
+  main { padding:22px 28px 40px; max-width:1400px; margin:0 auto; }
+  .kpis { display:grid; grid-template-columns:repeat(6, 1fr); gap:12px; margin-bottom:20px; }
+  .kpi { background:var(--card); border:1px solid var(--borda); border-radius:10px; padding:14px 16px; }
+  .kpi .rot { color:var(--sub); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .kpi .val { font-size:26px; font-weight:650; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .kpi.alta .val { color:var(--alta) } .kpi.media .val { color:var(--media) } .kpi.baixa .val { color:var(--baixa) } .kpi.indef .val { color:var(--indef) }
+  .barra { display:flex; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+  .abas { display:flex; background:var(--card); border:1px solid var(--borda); border-radius:8px; overflow:hidden; }
+  .abas button { border:0; background:none; padding:8px 14px; cursor:pointer; color:var(--sub); font:inherit; }
+  .abas button.ativa { background:var(--marca); color:#fff; }
+  .regra { color:var(--sub); font-size:12.5px; margin-left:auto; }
+  .tabela { background:var(--card); border:1px solid var(--borda); border-radius:10px; overflow:hidden; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; color:var(--sub); font-weight:600; padding:10px 12px; border-bottom:1px solid var(--borda); background:#fafbfc; white-space:nowrap; }
+  td { padding:11px 12px; border-bottom:1px solid var(--borda); vertical-align:middle; }
+  tr.linha { cursor:pointer; }
+  tr.linha:hover td { background:#fafcfd; }
+  tr.novo td { animation:novo 2.5s ease-out; }
+  @keyframes novo { from { background:#e3f6ec } to { background:transparent } }
+  .pos { font-weight:700; color:var(--sub); font-variant-numeric:tabular-nums; }
+  .nome { font-weight:600; } .meta { color:var(--sub); font-size:12.5px; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:20px; font-size:12px; font-weight:650; letter-spacing:.02em; }
+  .b-ALTA { color:var(--alta); background:var(--alta-bg) } .b-MÉDIA { color:var(--media); background:var(--media-bg) }
+  .b-BAIXA { color:var(--baixa); background:var(--baixa-bg) } .b-INDEFINIDA { color:var(--indef); background:var(--indef-bg) }
+  .ajuste { display:block; font-size:11px; color:var(--sub); margin-top:3px; }
+  .vuln { display:flex; gap:4px; }
+  .vuln span { width:22px; height:22px; border-radius:6px; display:grid; place-items:center; font-size:12px; background:#f0f2f5; filter:grayscale(1); opacity:.35; }
+  .vuln span.on { background:#fdebd0; filter:none; opacity:1; }
+  .score { font-weight:650; font-variant-numeric:tabular-nums; }
+  .acoes { display:flex; gap:6px; align-items:center; white-space:nowrap; }
+  select, .btn { font:inherit; font-size:12.5px; border:1px solid var(--borda); border-radius:6px; padding:5px 8px; background:#fff; cursor:pointer; }
+  .btn.prim { background:var(--marca); color:#fff; border-color:var(--marca); }
+  .detalhe td { background:#fbfcfd; padding:14px 18px 18px; }
+  .det-grid { display:grid; grid-template-columns:1fr 1fr 320px; gap:18px; }
+  .det-grid h4 { margin:0 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--sub); }
+  .det-grid p { margin:0; line-height:1.45; white-space:pre-wrap; }
+  code { display:block; background:#1b2430; color:#d7f5e5; padding:8px 10px; border-radius:6px; font-size:12px; white-space:pre-wrap; word-break:break-word; }
+  .vazio { padding:50px; text-align:center; color:var(--sub); }
+  .aviso-ia { margin-top:14px; font-size:12px; color:var(--sub); }
+  @media (max-width:1000px) { .kpis { grid-template-columns:repeat(3,1fr) } .det-grid { grid-template-columns:1fr } .col-opc { display:none } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">TE</div>
+  <div>
+    <h1>Painel de Regulação — TeleEquidade</h1>
+    <div class="sub">Fila de consultas especializadas ordenada por urgência clínica (IA) ponderada pela vulnerabilidade</div>
+  </div>
+  <div class="modo" id="modo"><span class="ponto"></span><span id="modoTxt">conectando…</span></div>
+</header>
+
+<main>
+  <div class="kpis">
+    <div class="kpi"><div class="rot">Na fila</div><div class="val" id="kFila">–</div></div>
+    <div class="kpi alta"><div class="rot">Alta</div><div class="val" id="kAlta">–</div></div>
+    <div class="kpi media"><div class="rot">Média</div><div class="val" id="kMedia">–</div></div>
+    <div class="kpi baixa"><div class="rot">Baixa</div><div class="val" id="kBaixa">–</div></div>
+    <div class="kpi indef"><div class="rot">Revisão manual</div><div class="val" id="kIndef">–</div></div>
+    <div class="kpi"><div class="rot">Agendados</div><div class="val" id="kAgend">–</div></div>
+  </div>
+
+  <div class="barra">
+    <div class="abas" id="abas">
+      <button data-f="AGUARDANDO" class="ativa">Aguardando</button>
+      <button data-f="AGENDADO">Agendados</button>
+      <button data-f="">Todos</button>
+    </div>
+    <div class="regra">Score = prioridade clínica (Alta 100 · Média 50 · Baixa 10) + 10 por fator de vulnerabilidade + 1/dia na fila (máx. 9)</div>
+  </div>
+
+  <div class="tabela">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Paciente</th><th>Especialidade</th><th>Prioridade</th>
+          <th class="col-opc">Vulnerabilidade</th><th class="col-opc">Na fila</th><th>Score</th><th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="corpo"></tbody>
+    </table>
+    <div class="vazio" id="vazio" hidden>Nenhum caso aqui ainda. Abra a tela do paciente e envie uma solicitação.</div>
+  </div>
+  <div class="aviso-ia">A classificação da IA é um apoio à decisão. A prioridade final e o agendamento são sempre definidos pelo profissional regulador.</div>
+</main>
+
+<script>
+let filtro = "AGUARDANDO";
+const abertos = new Set();
+let idsVistos = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const ROTULO = { "ALTA":"ALTA", "MÉDIA":"MÉDIA", "BAIXA":"BAIXA", "INDEFINIDA":"REVISAR" };
+
+function tempoNaFila(iso) {
+  const min = Math.floor((Date.now() - new Date(iso)) / 60000);
+  if (min < 1) return "agora";
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h`;
+  return `${Math.floor(h / 24)} d`;
+}
+
+async function carregarInfo() {
+  try {
+    const i = await (await fetch("api/info")).json();
+    document.getElementById("modoTxt").textContent = i.modelo;
+    document.getElementById("modo").classList.toggle("mock", i.modo === "mock");
+  } catch { document.getElementById("modoTxt").textContent = "servidor offline"; }
+}
+
+async function carregar() {
+  if (document.activeElement?.tagName === "SELECT") return;   // não redesenha enquanto o regulador escolhe
+  let todos;
+  try { todos = await (await fetch("api/casos")).json(); } catch { return; }
+
+  const fila = todos.filter(c => c.status === "AGUARDANDO");
+  const n = p => fila.filter(c => c.prioridade_final === p).length;
+  document.getElementById("kFila").textContent = fila.length;
+  document.getElementById("kAlta").textContent = n("ALTA");
+  document.getElementById("kMedia").textContent = n("MÉDIA");
+  document.getElementById("kBaixa").textContent = n("BAIXA");
+  document.getElementById("kIndef").textContent = n("INDEFINIDA");
+  document.getElementById("kAgend").textContent = todos.filter(c => c.status === "AGENDADO").length;
+
+  const lista = filtro ? todos.filter(c => c.status === filtro) : todos;
+  const novos = idsVistos ? new Set(todos.filter(c => !idsVistos.has(c.id)).map(c => c.id)) : new Set();
+  idsVistos = new Set(todos.map(c => c.id));
+  desenhar(lista, novos);
+}
+
+function desenhar(lista, novos) {
+  document.getElementById("vazio").hidden = lista.length > 0;
+  document.getElementById("corpo").innerHTML = lista.map((c, i) => {
+    const ajustada = c.revisado_por_humano && c.prioridade_final !== c.prioridade_ia;
+    const v = [["vuln_comunidade","🏘️","Mora em comunidade/área de conflito"],["vuln_renda","💰","Baixa renda / Bolsa Família"],["vuln_deslocamento","🚌","Dificuldade de deslocamento"]]
+      .map(([k, ico, t]) => `<span class="${c[k] ? "on" : ""}" title="${t}">${ico}</span>`).join("");
+    const opcoesPrio = ["ALTA","MÉDIA","BAIXA"].map(p => `<option ${p === c.prioridade_final ? "selected" : ""}>${p}</option>`).join("");
+    const botaoStatus = c.status === "AGUARDANDO"
+      ? `<button class="btn prim" data-acao="agendar" data-id="${c.id}">Agendar</button>`
+      : `<button class="btn" data-acao="voltar" data-id="${c.id}">Voltar à fila</button>`;
+    let html = `
+      <tr class="linha ${novos.has(c.id) ? "novo" : ""}" data-id="${c.id}">
+        <td class="pos">${c.status === "AGUARDANDO" ? i + 1 : "—"}</td>
+        <td><div class="nome">${esc(c.nome)}</div><div class="meta">${esc(c.idade)} anos · ${esc(c.bairro || "bairro não informado")} · ${esc(c.protocolo)}</div></td>
+        <td>${esc(c.especialidade)}</td>
+        <td><span class="badge b-${esc(c.prioridade_final)}" title="${esc(c.motivo_ia)}">${ROTULO[c.prioridade_final] || esc(c.prioridade_final)}</span>
+            ${ajustada ? `<span class="ajuste">IA: ${esc(c.prioridade_ia)} → ajustado</span>` : ""}</td>
+        <td class="col-opc"><div class="vuln">${v}</div></td>
+        <td class="col-opc">${tempoNaFila(c.criado_em)}</td>
+        <td class="score">${c.score}</td>
+        <td><div class="acoes">
+          <select data-acao="prio" data-id="${c.id}" title="Ajustar prioridade">${opcoesPrio}${c.prioridade_final === "INDEFINIDA" ? "<option selected disabled>Definir…</option>" : ""}</select>
+          ${botaoStatus}
+        </div></td>
+      </tr>`;
+    if (abertos.has(c.id)) html += `
+      <tr class="detalhe"><td colspan="8"><div class="det-grid">
+        <div><h4>Sumário de encaminhamento</h4><p>${esc(c.sumario)}</p></div>
+        <div><h4>Relato do paciente</h4><p>${esc(c.relato || "—")}</p></div>
+        <div><h4>Justificativa da IA</h4><p style="margin-bottom:10px">${esc(c.motivo_ia || "—")}</p>
+          <h4>Saída bruta do modelo</h4><code>${esc(c.saida_modelo)}</code>
+          <div class="meta" style="margin-top:6px">Inferência: ${esc(c.tempo_inferencia_ms)} ms · modo ${esc(c.modo_modelo)}</div></div>
+      </div></td></tr>`;
+    return html;
+  }).join("");
+}
+
+async function atualizar(id, corpo) {
+  await fetch(`api/casos/${id}`, { method:"PATCH", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(corpo) });
+  carregar();
+}
+
+document.getElementById("corpo").addEventListener("click", e => {
+  const alvo = e.target.closest("[data-acao]");
+  if (alvo) {
+    if (alvo.dataset.acao === "agendar") atualizar(alvo.dataset.id, { status:"AGENDADO" });
+    if (alvo.dataset.acao === "voltar")  atualizar(alvo.dataset.id, { status:"AGUARDANDO" });
+    return;
+  }
+  const linha = e.target.closest("tr.linha");
+  if (!linha) return;
+  const id = Number(linha.dataset.id);
+  abertos.has(id) ? abertos.delete(id) : abertos.add(id);
+  carregar();
+});
+document.getElementById("corpo").addEventListener("change", e => {
+  if (e.target.dataset.acao === "prio") e.target.blur(), atualizar(e.target.dataset.id, { prioridade: e.target.value });
+});
+document.getElementById("abas").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("ativa", x === b));
+  filtro = b.dataset.f; carregar();
+});
+
+carregarInfo();
+carregar();
+setInterval(carregar, 3000);   // atualiza sozinho: casos novos aparecem em até 3 s
+</script>
+</body>
+</html>
